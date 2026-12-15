@@ -2,11 +2,46 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://chaos-mesh.org/blog/</id>
     <title>Chaos Mesh Blog</title>
-    <updated>2026-12-15T00:00:00.000Z</updated>
+    <updated>2026-12-15T11:50:28.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://chaos-mesh.org/blog/"/>
     <subtitle>Chaos Mesh Blog</subtitle>
     <icon>https://chaos-mesh.org/img/favicon.ico</icon>
+    <entry>
+        <title type="html"><![CDATA[Chaos Mesh 2.8.10 brings IOChaos to ARM64 and adds JSON health checks]]></title>
+        <id>https://chaos-mesh.org/blog/chaos-mesh-2-8-10/</id>
+        <link href="https://chaos-mesh.org/blog/chaos-mesh-2-8-10/"/>
+        <updated>2026-12-15T11:50:28.000Z</updated>
+        <summary type="html"><![CDATA[Chaos Mesh 2.8.10 is out. You can now run IOChaos on ARM64 nodes and check the JSON body of an HTTP response in a Workflow. This release also fixes a problem that could leave an I/O fault missing from one target even when Chaos Mesh reported a successful injection.]]></summary>
+        <content type="html"><![CDATA[<p>Chaos Mesh 2.8.10 is out. You can now run IOChaos on ARM64 nodes and check the JSON body of an HTTP response in a Workflow. This release also fixes a problem that could leave an I/O fault missing from one target even when Chaos Mesh reported a successful injection.</p>
+<!-- -->
+<h2 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="independent-io-faults-in-the-same-pod">Independent I/O faults in the same Pod<a href="https://chaos-mesh.org/blog/chaos-mesh-2-8-10/#independent-io-faults-in-the-same-pod" class="hash-link" aria-label="Direct link to Independent I/O faults in the same Pod" title="Direct link to Independent I/O faults in the same Pod" translate="no">​</a></h2>
+<p>Suppose you want reads from one volume to return an I/O error while writes to another volume take an extra 500 ms. In earlier releases, two IOChaos experiments targeting different volume mounts or containers in the same Pod could overwrite each other's rules. One fault could disappear while both experiments still reported success.</p>
+<p>In 2.8.10, each target keeps its own rules. We also fixed how IOChaos handles <code>percent: 0</code>. Setting it explicitly prevents fault injection on matching operations. Leaving it out still defaults to 100 percent.</p>
+<h2 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="when-http-200-is-only-part-of-the-answer">When HTTP 200 is only part of the answer<a href="https://chaos-mesh.org/blog/chaos-mesh-2-8-10/#when-http-200-is-only-part-of-the-answer" class="hash-link" aria-label="Direct link to When HTTP 200 is only part of the answer" title="Direct link to When HTTP 200 is only part of the answer" translate="no">​</a></h2>
+<p>A health endpoint might return HTTP <code>200</code> with <code>{"status":"degraded"}</code> when a dependency is down. A Workflow that checks only the status code would count that response as a success.</p>
+<p>You can now add a CEL expression to the HTTP criteria of a StatusCheck node. The following check passes only when the endpoint returns HTTP <code>200</code> and the JSON field <code>status</code> is <code>"ok"</code>.</p>
+<div class="language-yaml codeBlockContainer_fuIh theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QDdh"><pre tabindex="0" class="prism-code language-yaml codeBlock_G3sl thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_pCYG"><div class="token-line" style="color:#393A34"><span class="token key atrule" style="color:#00a4db">criteria</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token key atrule" style="color:#00a4db">statusCode</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">'200'</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token key atrule" style="color:#00a4db">expression</span><span class="token punctuation" style="color:#393A34">:</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">'response.status == "ok"'</span><br></div></code></pre></div></div>
+<h2 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="upgrading-to-2810">Upgrading to 2.8.10<a href="https://chaos-mesh.org/blog/chaos-mesh-2-8-10/#upgrading-to-2810" class="hash-link" aria-label="Direct link to Upgrading to 2.8.10" title="Direct link to Upgrading to 2.8.10" translate="no">​</a></h2>
+<p>Before upgrading, pause schedules, let running workflows finish, and pause active experiments. Verify that the faults have cleared. Restarting <code>chaos-daemon</code> can interrupt a fault while the experiment still reports <code>AllInjected=True</code>.</p>
+<p>For the <a href="https://github.com/chaos-mesh/chaos-mesh/pull/5303" target="_blank" rel="noopener noreferrer" class="">IOChaos fix</a>, upgrade in this order.</p>
+<ol>
+<li class="">Apply the 2.8.10 CRDs.</li>
+<li class="">Upgrade <code>chaos-daemon</code> and wait for the rollout to finish on all nodes.</li>
+<li class="">Upgrade <code>chaos-controller-manager</code>.</li>
+</ol>
+<p>Once the components are healthy, resume the experiments and schedules you paused. If an earlier release reported successful injection but a target was unaffected, pausing and resuming that IOChaos experiment reapplies its rules. Check the actual I/O behavior on each target.</p>
+<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="physical-machine-permissions">Physical machine permissions<a href="https://chaos-mesh.org/blog/chaos-mesh-2-8-10/#physical-machine-permissions" class="hash-link" aria-label="Direct link to Physical machine permissions" title="Direct link to Physical machine permissions" translate="no">​</a></h3>
+<p>This release fixes authorization for physical machine and cross-namespace operations in security mode. Users who run physical machine experiments need cluster-wide <code>use</code> permission on <code>physicalmachinechaos</code> in the <code>chaos-mesh.org</code> API group. In the Dashboard token generator, select <strong>Manager</strong> and enable <strong>Allow physical machine operations</strong> to grant this permission.</p>
+<p>If you manage RBAC yourself, also grant the controller cluster-wide <code>use</code> on both <code>physicalmachinechaos</code> and <code>workflownodes</code> in that API group.</p>
+<p>See the <a href="https://github.com/chaos-mesh/chaos-mesh/releases/tag/v2.8.10" target="_blank" rel="noopener noreferrer" class="">v2.8.10 release notes</a> for the full list of changes.</p>]]></content>
+        <author>
+            <name>Glen Yang</name>
+            <uri>https://github.com/g1eny0ung</uri>
+        </author>
+        <category label="Chaos Mesh" term="Chaos Mesh"/>
+        <category label="Announcement" term="Announcement"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Safer Helm Upgrades for Chaos Mesh]]></title>
         <id>https://chaos-mesh.org/blog/safer-helm-upgrades/</id>
@@ -1068,126 +1103,5 @@
         <category label="Chaos Mesh" term="Chaos Mesh"/>
         <category label="Chaos Engineering" term="Chaos Engineering"/>
         <category label="StressChaos" term="StressChaos"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chaos Mesh Remake: One Step Closer toward Chaos as a Service]]></title>
-        <id>https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/</id>
-        <link href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/"/>
-        <updated>2021-06-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Chaos engineering tools]]></summary>
-        <content type="html"><![CDATA[<p></p><figure style="margin:0"><img decoding="async" loading="lazy" alt="Chaos engineering tools" src="https://chaos-mesh.org/assets/images/chaos-engineering-tools-as-a-service-018f1130dab4f321b60a8eccd366c0e1.jpeg" width="3126" height="1043" class="img_m1_h"><figcaption class="text--italic text--center" style="color:var(--ifm-color-content-secondary);font-size:0.875rem">Chaos engineering tools</figcaption></figure><p></p>
-<p><a href="https://chaos-mesh.org/" target="_blank" rel="noopener noreferrer" class="">Chaos Mesh</a> is a cloud-native Chaos Engineering platform that orchestrates chaos in Kubernetes environments. With Chaos Mesh, you can test your system's resilience and robustness on Kubernetes by injecting all types of faults into Pods, network, file system, and even the kernel.</p>
-<!-- -->
-<p>Since it was open-sourced and accepted by the Cloud Native Computing Foundation (CNCF) as a sandbox project, Chaos Mesh has attracted contributors worldwide and helped users test their systems. Yet it still has a lot of room for improvement:</p>
-<ul>
-<li class="">It needs to improve usability. Some features are complicated to use. For example, when you apply a chaos experiment, you often have to manually check whether the experiment has started.</li>
-<li class="">It is mostly for Kubernetes environments. Because Chaos Mesh can't manage multiple Kubernetes clusters, you need to deploy Chaos Mesh for each Kubernetes cluster. Though <a href="https://github.com/chaos-mesh/chaosd" target="_blank" rel="noopener noreferrer" class="">chaosd</a> supports running chaos experiments on physical machines, the features are quite limited, and command line usage is not user friendly.</li>
-<li class="">It doesn't allow plugins. To apply a customized chaos experiment, you have to alter the source code. Moreover, Chaos Mesh only supports Golang.</li>
-</ul>
-<p>Admittedly, Chaos Mesh is a first-rate Chaos Engineering platform, but is still a long way from offering Chaos as a Service (CaaS). Therefore, at <a href="https://pingcap.com/community-activity/tidb-hackathon-2020/" target="_blank" rel="noopener noreferrer" class="">TiDB Hackathon 2020</a>, <strong>we made changes to Chaos Mesh's architecture, moving it one step closer toward CaaS</strong>.</p>
-<p>In this article, I'll talk about what CaaS is, how we achieve it with Chaos Mesh, and our plans and lessons learned. I hope you find our experience helpful in building your own Chaos Engineering system.</p>
-<h2 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="what-is-chaos-as-a-service">What is Chaos as a Service?<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#what-is-chaos-as-a-service" class="hash-link" aria-label="Direct link to What is Chaos as a Service?" title="Direct link to What is Chaos as a Service?" translate="no">​</a></h2>
-<p>As Matt Fornaciari, co-founder of Gremlin, <a href="https://jaxenter.com/chaos-engineering-service-144113.html" target="_blank" rel="noopener noreferrer" class="">puts it</a>, CaaS "means you will get an intuitive UI, customer support, out-of-the-box integrations, and everything else you need to get experimenting in a matter of minutes."</p>
-<p>From our perspective, CaaS should offer:</p>
-<ul>
-<li class="">A unified console for management, where you can edit the configuration and create chaos experiments.</li>
-<li class="">Visualized metrics for you to see the experiment status.</li>
-<li class="">Operations to pause or archive experiments.</li>
-<li class="">Simple interaction. You can easily drag and drop the objects to orchestrate your experiments.</li>
-</ul>
-<p>Some companies already adapted Chaos Mesh to meet their own needs, such as <a href="https://pingcap.com/blog/how-a-top-game-company-uses-chaos-engineering-to-improve-testing" target="_blank" rel="noopener noreferrer" class="">NetEase Fuxi AI Lab</a> and FreeWheel, making it a mock-up for CaaS.</p>
-<h2 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="developing-chaos-mesh-towards-caas">Developing Chaos Mesh towards CaaS<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#developing-chaos-mesh-towards-caas" class="hash-link" aria-label="Direct link to Developing Chaos Mesh towards CaaS" title="Direct link to Developing Chaos Mesh towards CaaS" translate="no">​</a></h2>
-<p>Based on our understanding of CaaS, we refined the architecture of Chaos Mesh during Hackathon, including improved support for different systems and better observability. You can check out our code in <a href="https://github.com/wuntun/chaos-mesh/tree/caas" target="_blank" rel="noopener noreferrer" class="">wuntun/chaos-mesh</a> and <a href="https://github.com/wuntun/chaosd/tree/caas" target="_blank" rel="noopener noreferrer" class="">wuntun/chaosd</a>.</p>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="refactor-chaos-dashboard">Refactor Chaos Dashboard<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#refactor-chaos-dashboard" class="hash-link" aria-label="Direct link to Refactor Chaos Dashboard" title="Direct link to Refactor Chaos Dashboard" translate="no">​</a></h3>
-<p>The current Chaos Mesh architecture is suited for individual Kubernetes clusters. Chaos Dashboard, the web UI, is bound to a specified Kubernetes environment:</p>
-<p></p><figure style="margin:0"><img decoding="async" loading="lazy" alt="Chaos Mesh architecture" src="https://chaos-mesh.org/assets/images/chaos-mesh-remake-architecture-11dd1c3b15d9508739904ec7571972fb.jpeg" width="1635" height="739" class="img_m1_h"><figcaption class="text--italic text--center" style="color:var(--ifm-color-content-secondary);font-size:0.875rem">Chaos Mesh architecture</figcaption></figure><p></p>
-<p>During this refactor, <strong>to allow Chaos Dashboard to manage multiple Kubernetes clusters, we separate Chaos Dashboard from the main architecture</strong>. Now, if you deploy Chaos Dashboard outside of the Kubernetes cluster, you can add the cluster to Chaos Dashboard via the web UI. If you deploy Chaos Dashboard inside the cluster, it automatically obtains the cluster information through environment variables.</p>
-<p>You can register Chaos Mesh (technically, the Kubernetes configuration) in Chaos Dashboard or ask <code>chaos-controller-manager</code> to report to Chaos Dashboard via configuration. Chaos Dashboard and <code>chaos-controller-manager</code> interact via CustomResourceDefinitions (CRDs). When <code>chaos-controller-manager</code> finds a Chaos Mesh CRD event, it invokes <code>chaos-daemon</code> to carry out the related chaos experiment. Therefore, Chaos Dashboard can manage experiments by operating on CRDs.</p>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="refactor-chaosd">Refactor chaosd<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#refactor-chaosd" class="hash-link" aria-label="Direct link to Refactor chaosd" title="Direct link to Refactor chaosd" translate="no">​</a></h3>
-<p>chaosd is a toolkit for running chaos experiments on physical machines. Previously, it was only a command line tool and had limited features.</p>
-<p></p><figure style="margin:0"><img decoding="async" loading="lazy" alt="chaosd, a Chaos Engineering command line tool" src="https://chaos-mesh.org/assets/images/chaosd-chaos-engineering-command-line-tool-b516d67d95f896a548a90492e516e870.jpeg" width="1331" height="561" class="img_m1_h"><figcaption class="text--italic text--center" style="color:var(--ifm-color-content-secondary);font-size:0.875rem">chaosd, a Chaos Engineering command line tool</figcaption></figure><p></p>
-<p>During the refactoring, <strong>we enabled chaosd to support the RESTful API and enhanced its services so that it can configure chaos experiments by parsing CRD-format JSON or YAML files</strong>.</p>
-<p>Now, chaosd can register itself to Chaos Dashboard via configuration and send regular heartbeats to Chaos Dashboard. With the heartbeat signals, Chaos Dashboard can manage the chaosd node status. You can also add chaosd nodes to Chaos Dashboard via the web UI.</p>
-<p>Moreover, <strong>chaosd can now schedule chaos experiments at specified time and manage experiment lifecycles, which unifies the user experience on Kubernetes and on physical machines</strong>.</p>
-<p>With new Chaos Dashboard and chaosd, the optimized architecture of Chaos Mesh is as follows:</p>
-<p></p><figure style="margin:0"><img decoding="async" loading="lazy" alt="Chaos Mesh&amp;#39;s optimized architecture" src="https://chaos-mesh.org/assets/images/chaos-mesh-optimized-architecture-8887bf8ec188ff72990a48dd1b2735f8.jpeg" width="1482" height="824" class="img_m1_h"><figcaption class="text--italic text--center" style="color:var(--ifm-color-content-secondary);font-size:0.875rem">Chaos Mesh's optimized architecture</figcaption></figure><p></p>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="improve-observability">Improve observability<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#improve-observability" class="hash-link" aria-label="Direct link to Improve observability" title="Direct link to Improve observability" translate="no">​</a></h3>
-<p>Another improvement is observability, namely how to tell if an experiment is carried out successfully.</p>
-<p>Before the improvement, you had to manually check the experiment metrics. If you injected <a href="https://chaos-mesh-website-archived.netlify.app/docs/1.2.4/chaos_experiments/stresschaos" target="_blank" rel="noopener noreferrer" class="">StressChaos</a> into a Pod, you had to enter the Pod to see if there was a <code>stress-ng</code> process and then use <code>top</code> commands to check CPU and memory utilization. These metrics told you whether your StressChaos experiment was created successfully.</p>
-<p>To streamline the process, we now integrate <code>node_exporter</code> into <code>chaos-daemon</code> and chaosd to collect node metrics. We also deploy <code>kube-state-metrics</code> in the Kubernetes cluster, combined with cadvisor, to collect Kubernetes metrics. The collected metrics are saved and visualized by Prometheus and Grafana, which provide a simple method for you to check the experiment status.</p>
-<h4 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="further-improvements-needed">Further improvements needed<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#further-improvements-needed" class="hash-link" aria-label="Direct link to Further improvements needed" title="Direct link to Further improvements needed" translate="no">​</a></h4>
-<p>Overall, metrics aim to help you:</p>
-<ul>
-<li class="">Confirm that chaos is injected.</li>
-<li class="">Observe the chaos impact on the service and make periodic analysis.</li>
-<li class="">Respond to exceptional chaos events.</li>
-</ul>
-<p>To achieve these goals, the system needs to monitor the experiment data metrics, the ordinary metrics, and the experiment events. Chaos Mesh still needs to improve:</p>
-<ul>
-<li class="">Experiment data metrics, such as the exact latency duration of the injected network latency and the specific load of the simulated workload.</li>
-<li class="">Experiment events; that is, the Kubernetes events of creating, deleting, and running experiments.</li>
-</ul>
-<p>Here is a good example of metrics from <a href="https://github.com/litmuschaos/chaos-exporter#example-metrics" target="_blank" rel="noopener noreferrer" class="">Litmus</a>.</p>
-<h2 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="other-proposals-for-chaos-mesh">Other proposals for Chaos Mesh<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#other-proposals-for-chaos-mesh" class="hash-link" aria-label="Direct link to Other proposals for Chaos Mesh" title="Direct link to Other proposals for Chaos Mesh" translate="no">​</a></h2>
-<p>Because of the limited time at Hackathon, we didn't finish all our plans. Here are some of our proposals for the Chaos Mesh community to consider in the future.</p>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="orchestration">Orchestration<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#orchestration" class="hash-link" aria-label="Direct link to Orchestration" title="Direct link to Orchestration" translate="no">​</a></h3>
-<p>A closed loop of Chaos Engineering includes four steps: exploring chaos, discovering deficiencies in the system, analyzing root causes, and sending feedback for improvement.</p>
-<p></p><figure style="margin:0"><img decoding="async" loading="lazy" alt="A closed loop of Chaos Engineering" src="https://chaos-mesh.org/assets/images/closed-loop-of-chaos-engineering-3dc83a5a0d542f1cb6a873130b48bd22.jpeg" width="1338" height="484" class="img_m1_h"><figcaption class="text--italic text--center" style="color:var(--ifm-color-content-secondary);font-size:0.875rem">A closed loop of Chaos Engineering</figcaption></figure><p></p>
-<p>However, <strong>most of the current open source Chaos Engineering tools only focus on exploration and do not provide pragmatic feedback.</strong> Based on the improved observability component, we can monitor chaos experiments in real time and compare and analyze the experiment results.</p>
-<p>With these results, we will be able to realize a closed loop by adding another important component: orchestration. The Chaos Mesh community already proposed a <a href="https://github.com/chaos-mesh/rfcs/pull/10/files" target="_blank" rel="noopener noreferrer" class="">Workflow</a> feature, which enables you to easily orchestrate and call back chaos experiments or conveniently integrate Chaos Mesh with other systems. You can run chaos experiments in the CI/CD phase or after a canary release.</p>
-<p><strong>Combining observability and orchestration makes a closed feedback loop for Chaos Engineering.</strong> If you were to launch a 100 ms network latency test on a Pod, you could observe the latency change using the observability component and check if the Pod service is still available using PromQL or other DSL based on orchestration. If the service was unavailable, you may conclude that the service is unavailable when the latency is &gt;= 100 ms.</p>
-<p>But 100 ms is not the threshold of your service; you need to know what is the largest latency your service can handle. By orchestrating the value of the chaos experiment, you'll know what is the threshold value you must ensure to meet your service-level objectives. Also, you'll find out the service performance under different network conditions and whether they meet your expectations.</p>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="data-format">Data format<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#data-format" class="hash-link" aria-label="Direct link to Data format" title="Direct link to Data format" translate="no">​</a></h3>
-<p>Chaos Mesh uses CRDs to define its chaos objects. If we can convert CRDs to JSON files, we can achieve communication between components.</p>
-<p>In terms of data format, chaosd just consumes and registers CRD data in JSON format. If a chaos tool can consume CRD data and register itself, it can run chaos experiments in different scenarios.</p>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="plugins">Plugins<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#plugins" class="hash-link" aria-label="Direct link to Plugins" title="Direct link to Plugins" translate="no">​</a></h3>
-<p>Chaos Mesh has limited support for plugins. You can only <a href="https://chaos-mesh-website-archived.netlify.app/docs/1.2.4/development_guides/develop_a_new_chaos/" target="_blank" rel="noopener noreferrer" class="">add a new Chaos</a> by registering a CRD in Kubernetes API. This brings about two problems:</p>
-<ul>
-<li class="">You must develop the plugin using Golang, the same language in which Chaos Mesh is written.</li>
-<li class="">You must merge the extended code into the Chaos Mesh project. Because Chaos Mesh doesn't have a security mechanism like Berkeley Packet Filter (BPF), merging plugin code may introduce extra risks.</li>
-</ul>
-<p>To enable full plugin support, we need to explore a new method to add plugins. As Chaos Mesh essentially carries out chaos experiments based on CRD, a chaos experiment only requires generating, listening to, and deleting CRDs. In this regard, we have several ideas worth trying:</p>
-<ul>
-<li class="">Develop a controller or operator to manage CRDs.</li>
-<li class="">Handle CRD events uniformly and operate on CRDs via HTTP callback. This method only uses HTTP APIs, with no requirement on Golang. For an example, see <a href="https://github.com/summerwind/whitebox-controller" target="_blank" rel="noopener noreferrer" class="">Whitebox Controller</a>.</li>
-<li class="">Use WebAssembly (Wasm). When you need to call chaos experiment logic, just call the Wasm program.</li>
-<li class="">Use SQL to query the chaos experiment status. Because Chaos Mesh is based on CRDs, you can use SQL to operate on Kubernetes. Examples include <a href="https://github.com/xuxinkun/kubesql" target="_blank" rel="noopener noreferrer" class="">Presto connector</a> and <a href="https://github.com/aquasecurity/kube-query" target="_blank" rel="noopener noreferrer" class="">osquery extension</a>.</li>
-<li class="">Use SDK-based extensions, such as <a href="https://docs.chaostoolkit.org/reference/api/experiment/" target="_blank" rel="noopener noreferrer" class="">Chaos Toolkit</a>.</li>
-</ul>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="integration-with-other-chaos-tools">Integration with other Chaos tools<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#integration-with-other-chaos-tools" class="hash-link" aria-label="Direct link to Integration with other Chaos tools" title="Direct link to Integration with other Chaos tools" translate="no">​</a></h3>
-<p>For real-world systems, a single Chaos Engineering tool can hardly exhaust all possible use cases. That's why integrating with other chaos tools can make the Chaos Engineering ecosystem more powerful.</p>
-<p>There are numerous Chaos Engineering tools on the market. Litmus's <a href="https://github.com/litmuschaos/litmus-go/tree/2.14.1/chaoslib/powerfulseal" target="_blank" rel="noopener noreferrer" class="">Kubernetes implementation</a> is based on <a href="https://github.com/powerfulseal/powerfulseal" target="_blank" rel="noopener noreferrer" class="">PowerfulSeal</a>, while its <a href="https://github.com/litmuschaos/litmus-go/tree/2.14.1/chaoslib/pumba" target="_blank" rel="noopener noreferrer" class="">container implementation</a> is based on <a href="https://github.com/alexei-led/pumba" target="_blank" rel="noopener noreferrer" class="">Pumba</a>. <a href="https://github.com/cloud-bulldozer/kraken" target="_blank" rel="noopener noreferrer" class="">Kraken</a> focuses on Kubernetes, <a href="https://github.com/amzn/awsssmchaosrunner" target="_blank" rel="noopener noreferrer" class="">AWSSSMChaosRunner</a> focuses on AWS, and <a href="https://github.com/shopify/toxiproxy" target="_blank" rel="noopener noreferrer" class="">Toxiproxy</a> targets TCP. There are also merging projects based on <a href="https://docs.google.com/presentation/d/1gMlmXqH6ufnb8eNO10WqVjqrPRGAO5-1S1zjcGo1Zr4/edit#slide=id.g58453c664c_2_75" target="_blank" rel="noopener noreferrer" class="">Envoy</a> and Istio.</p>
-<p>To manage the various chaos tools, we may need a uniform pattern, such as <a href="https://hub.litmuschaos.io/" target="_blank" rel="noopener noreferrer" class="">Chaos Hub</a>.</p>
-<h2 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="voices-from-the-community">Voices from the community<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#voices-from-the-community" class="hash-link" aria-label="Direct link to Voices from the community" title="Direct link to Voices from the community" translate="no">​</a></h2>
-<p>Here, we'd like to share how a leading cyber security company in China as well as a Chaos Mesh user, adapts Chaos Mesh to meet their needs. Their adaptation has three aspects: physical node, container, and application.</p>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="physical-node">Physical node<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#physical-node" class="hash-link" aria-label="Direct link to Physical node" title="Direct link to Physical node" translate="no">​</a></h3>
-<ul>
-<li class="">Support executing scripts on physical servers. You can configure the script directory in CRDs and run your scripts using <code>chaos-daemon</code>.</li>
-<li class="">Simulate reboot, shutdown, and kernel panic using the customized script.</li>
-<li class="">Shut down the node's NIC using the customized script.</li>
-<li class="">Create frequent context switching using sysbench to simulate the "noisy neighbor" effect.</li>
-<li class="">Intercept the container's system call using BPF's <code>seccomp</code>. This is achieved by passing and filtering PIDs.</li>
-</ul>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="container">Container<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#container" class="hash-link" aria-label="Direct link to Container" title="Direct link to Container" translate="no">​</a></h3>
-<ul>
-<li class="">Randomly change the number of Deployment replicas to test if the application's traffic is abnormal.</li>
-<li class="">Embed based on CRD objects: fill Ingress objects in chaos CRDs to simulate the speed limit of the interface.</li>
-<li class="">Embed based on CRD objects: fill Cilium network policy objects in chaos CRDs to simulate fluctuating network conditions.</li>
-</ul>
-<h3 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="application">Application<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#application" class="hash-link" aria-label="Direct link to Application" title="Direct link to Application" translate="no">​</a></h3>
-<ul>
-<li class="">Support running customized jobs. Currently, Chaos Mesh injects chaos using <code>chaos-daemon</code>, which doesn't guarantee fairness and affinity of scheduling. To address this issue, we can use <code>chaos-controller-manager</code> to directly create jobs for different CRDs.</li>
-<li class="">Support running <a href="https://github.com/postmanlabs/newman" target="_blank" rel="noopener noreferrer" class="">Newman</a> in customized jobs to randomly change HTTP parameters. This is to implement chaos experiments on the HTTP interface, which happens when a user performs exceptional behaviors.</li>
-</ul>
-<h2 class="anchor anchorTargetHideOnScrollNavbar_bzj6" id="summary">Summary<a href="https://chaos-mesh.org/blog/chaos-mesh-remake-one-step-closer-towards-chaos-as-a-service/#summary" class="hash-link" aria-label="Direct link to Summary" title="Direct link to Summary" translate="no">​</a></h2>
-<p>Traditional fault testing targets specific points in the system that are anticipated to be vulnerable. It is often an assertion: a specific condition produces a specific result.</p>
-<p><strong>Chaos Engineering is more powerful in that it helps you discover the "unknown unknowns."</strong> By exploring in the broader domain, Chaos Engineering deepens your knowledge of the system being tested and unearths new information.</p>
-<p>To sum up, these are some of our personal thoughts and practice on Chaos Engineering and Chaos Mesh. Our Hackathon project is not ready for production yet, but we hope to shed some light on CaaS and draft a promising roadmap for Chaos Mesh. If you're interested in building Chaos as a Service, <a href="https://slack.cncf.io/" target="_blank" rel="noopener noreferrer" class="">join our Slack</a> (#project-chaos-mesh)!</p>]]></content>
-        <author>
-            <name>Xiang Wang</name>
-            <uri>https://github.com/WangXiangUSTC</uri>
-        </author>
-        <category label="Chaos Mesh" term="Chaos Mesh"/>
-        <category label="Chaos Engineering" term="Chaos Engineering"/>
     </entry>
 </feed>
